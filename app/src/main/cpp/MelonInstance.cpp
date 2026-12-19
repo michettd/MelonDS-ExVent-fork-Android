@@ -267,9 +267,19 @@ void MelonInstance::start()
     screenshotRenderer->init();
 }
 
+void MelonInstance::setWifiActive(bool active)
+{
+    bool prev = wifiActive.exchange(active, std::memory_order_relaxed);
+    if (prev != active && MelonDSAndroid::eventMessenger)
+    {
+        MelonDSAndroid::eventMessenger->onWifiStateChanged(active);
+    }
+}
+
 void MelonInstance::reset()
 {
     nds->Reset();
+    setWifiActive(false);
     setBatteryLevels();
     setDateTime();
 
@@ -397,7 +407,7 @@ u32 MelonInstance::runFrame()
         firmwareSave->CheckFlush();
 
     frame++;
-    bool needsRewindCapture = rewindManager.ShouldCaptureState(frame);
+    bool needsRewindCapture = !isWifiActive() && rewindManager.ShouldCaptureState(frame);
     bool needsScreenshot = screenshotRenderer->isScreenshotPending();
 
     if (needsRewindCapture || needsScreenshot) [[unlikely]]
@@ -414,6 +424,7 @@ u32 MelonInstance::runFrame()
 
 void MelonInstance::stop()
 {
+    setWifiActive(false);
     retroAchievementsManager = nullptr;
     screenshotRenderer->cleanup();
 }

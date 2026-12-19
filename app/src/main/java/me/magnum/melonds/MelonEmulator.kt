@@ -89,6 +89,8 @@ object MelonEmulator {
 
 	external fun getFPS(): Float
 
+	external fun isWifiActive(): Boolean
+
 	external fun pauseEmulation()
 
 	external fun resumeEmulation()

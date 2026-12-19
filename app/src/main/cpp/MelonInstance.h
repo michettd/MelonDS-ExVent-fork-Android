@@ -28,6 +28,8 @@ public:
     ~MelonInstance();
 
     int getInstanceId() { return instanceId; };
+    void setWifiActive(bool active);
+    bool isWifiActive() const { return wifiActive.load(std::memory_order_relaxed); }
 
     bool loadRom(std::string romPath, std::string sramPath);
     bool loadGbaRom(std::string romPath, std::string sramPath);
@@ -101,6 +103,7 @@ private:
     Renderer currentRenderer;
     bool isRenderConfigurationDirty;
     int frame;
+    std::atomic_bool wifiActive { false };
 };
 
 }

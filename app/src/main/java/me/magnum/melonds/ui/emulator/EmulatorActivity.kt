@@ -210,7 +210,21 @@ class EmulatorActivity : AppCompatActivity() {
             viewModel.pauseEmulator(true)
         }
 
+        fun forceDisableFastForward() {
+            if (fastForwardEnabled) {
+                fastForwardEnabled = false
+                binding.viewLayoutControls.setLayoutComponentToggleState(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, false)
+                presentation?.layoutView?.setLayoutComponentToggleState(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, false)
+                MelonEmulator.setFastForwardEnabled(false)
+            }
+        }
+
         override fun onFastForwardPressed() {
+            if (viewModel.isWifiActiveNow()) {
+                forceDisableFastForward()
+                viewModel.notifyFastForwardBlockedWhileOnline()
+                return
+            }
             fastForwardEnabled = !fastForwardEnabled
             binding.viewLayoutControls.setLayoutComponentToggleState(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, fastForwardEnabled)
             presentation?.layoutView?.setLayoutComponentToggleState(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, fastForwardEnabled)
@@ -466,6 +480,15 @@ class EmulatorActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.isWifiActive.collectLatest { wifiActive ->
+                    if (wifiActive) {
+                        frontendInputHandler.forceDisableFastForward()
+                    }
+                }
+            }
+        }
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.toastEvent.collectLatest {
                     val (message, duration) = when (it) {
                         ToastEvent.GbaLoadFailed -> R.string.error_load_gba_rom to Toast.LENGTH_SHORT
@@ -482,6 +505,13 @@ class EmulatorActivity : AppCompatActivity() {
                         ToastEvent.CannotSwitchRetroAchievementsMode -> R.string.retro_achievements_relaunch_to_apply_settings to Toast.LENGTH_LONG
                         ToastEvent.GbaModeNotSupported -> R.string.emulator_stop_gba_mode_unsupported to Toast.LENGTH_SHORT
                         ToastEvent.InternalError -> R.string.emulator_stop_internal_error to Toast.LENGTH_LONG
+                        ToastEvent.OnlineModeActivated -> R.string.online_mode_activated to Toast.LENGTH_SHORT
+                        ToastEvent.OnlineModeDeactivated -> R.string.online_mode_deactivated to Toast.LENGTH_SHORT
+                        ToastEvent.FastForwardBlockedWhileOnline -> R.string.fast_forward_blocked_online to Toast.LENGTH_SHORT
+                        ToastEvent.PauseBlockedWhileOnline -> R.string.pause_blocked_online to Toast.LENGTH_SHORT
+                        ToastEvent.SaveStateBlockedWhileOnline -> R.string.save_state_blocked_online to Toast.LENGTH_SHORT
+                        ToastEvent.LoadStateBlockedWhileOnline -> R.string.load_state_blocked_online to Toast.LENGTH_SHORT
+                        ToastEvent.RewindBlockedWhileOnline -> R.string.rewind_blocked_online to Toast.LENGTH_SHORT
                     }
 
                     Toast.makeText(this@EmulatorActivity, message, duration).show()

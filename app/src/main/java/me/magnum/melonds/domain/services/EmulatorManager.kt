@@ -29,6 +29,8 @@ interface EmulatorManager {
 
     fun getFps(): Float
 
+    fun isWifiActive(): Boolean
+
     suspend fun pauseEmulator()
 
     suspend fun resumeEmulator()

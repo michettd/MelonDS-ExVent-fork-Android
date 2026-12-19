@@ -12,6 +12,7 @@ public:
     virtual void onRumbleStart(int durationMs) = 0;
     virtual void onRumbleStop() = 0;
     virtual void onEmulatorStop(melonDS::Platform::StopReason reason) = 0;
+    virtual void onWifiStateChanged(bool active) = 0;
 
     virtual void onAchievementPrimed(long achievementId) = 0;
     virtual void onAchievementTriggered(long achievementId) = 0;

@@ -17,6 +17,12 @@ void AndroidMelonEventMessenger::onEmulatorStop(melonDS::Platform::StopReason re
     MelonDSAndroid::fireEmulatorEvent(EVENT_EMULATOR_STOP, sizeof(reasonInt), &reasonInt);
 }
 
+void AndroidMelonEventMessenger::onWifiStateChanged(bool active)
+{
+    int32_t activeInt = active ? 1 : 0;
+    MelonDSAndroid::fireEmulatorEvent(EVENT_WIFI_STATE_CHANGED, sizeof(activeInt), &activeInt);
+}
+
 void AndroidMelonEventMessenger::onAchievementPrimed(long achievementId)
 {
     int64_t achievementIdLong = (int64_t) achievementId;

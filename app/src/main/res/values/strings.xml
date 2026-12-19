@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">melonDS</string>
+    <string name="app_name">MelonDS ExVent fork</string>
 
     <string name="ok">OK</string>
     <string name="yes">Yes</string>
@@ -657,4 +657,11 @@
     <string name="multiplayer_error_discovery_failed">Discovery failed</string>
     <string name="multiplayer_error_lan_init_failed">Failed to initialize LAN session</string>
     <string name="multiplayer_error_permission_denied">Required permissions not granted</string>
+    <string name="online_mode_activated">Online mode active: 1x speed locked</string>
+    <string name="online_mode_deactivated">Online mode ended: controls restored</string>
+    <string name="fast_forward_blocked_online">Fast-forward is disabled during online mode</string>
+    <string name="pause_blocked_online">Pause is disabled during online mode</string>
+    <string name="save_state_blocked_online">Save state is disabled during online mode</string>
+    <string name="load_state_blocked_online">Load state is disabled during online mode</string>
+    <string name="rewind_blocked_online">Rewind is disabled during online mode</string>
 </resources>

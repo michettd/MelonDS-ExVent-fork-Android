@@ -9,6 +9,7 @@ public:
     void onRumbleStart(int durationMs) override;
     void onRumbleStop() override;
     void onEmulatorStop(melonDS::Platform::StopReason reason) override;
+    void onWifiStateChanged(bool active) override;
 
     void onAchievementPrimed(long achievementId) override;
     void onAchievementTriggered(long achievementId) override;
@@ -24,6 +25,7 @@ private:
     static constexpr int EVENT_RUMBLE_START = 100;
     static constexpr int EVENT_RUMBLE_STOP = 101;
     static constexpr int EVENT_EMULATOR_STOP = 102;
+    static constexpr int EVENT_WIFI_STATE_CHANGED = 103;
 
     static constexpr int EVENT_RA_ACHIEVEMENT_PRIMED = 200;
     static constexpr int EVENT_RA_ACHIEVEMENT_TRIGGERED = 201;

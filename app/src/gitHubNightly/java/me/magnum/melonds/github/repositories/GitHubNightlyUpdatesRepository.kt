@@ -64,18 +64,7 @@ class GitHubNightlyUpdatesRepository(private val api: GitHubApi, private val pre
     }
 
     private fun shouldCheckUpdates(): Boolean {
-        val updateCheckEnabled = preferences.getBoolean(PREF_KEY_GITHUB_CHECK_FOR_UPDATES, true)
-        if (!updateCheckEnabled) {
-            return false
-        }
-
-        val nextUpdateCheckTime = preferences.getLong(KEY_NEXT_CHECK_DATE, -1)
-        if (nextUpdateCheckTime == (-1).toLong()) {
-            return true
-        }
-
-        val now = Clock.System.now()
-        return now.toEpochMilliseconds() > nextUpdateCheckTime
+        return false
     }
 
     private fun scheduleNextUpdate() {

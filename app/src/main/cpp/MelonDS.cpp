@@ -236,8 +236,16 @@ namespace MelonDSAndroid
         instance->reset();
     }
 
+    bool isWifiActive()
+    {
+        return instance != nullptr && instance->isWifiActive();
+    }
+
     bool saveState(const char* path)
     {
+        if (isWifiActive())
+            return false;
+
         Platform::FileHandle* saveStateFile = Platform::OpenFile(path, Platform::FileMode::Write);
 
         if (!saveStateFile)
@@ -271,6 +279,9 @@ namespace MelonDSAndroid
 
     bool loadState(const char* path)
     {
+        if (isWifiActive())
+            return false;
+
         auto saveStateFile = Platform::OpenFile(path, Platform::FileMode::Read);
         if (!saveStateFile)
         {
@@ -323,6 +334,9 @@ namespace MelonDSAndroid
 
     bool loadRewindState(melonDS::RewindSaveState rewindSaveState)
     {
+        if (isWifiActive())
+            return false;
+
         std::unique_ptr<Savestate> backup = std::make_unique<Savestate>(Savestate::DEFAULT_SIZE);
         if (backup->Error)
         {

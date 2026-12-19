@@ -149,6 +149,9 @@ class EmulatorViewModel @Inject constructor(
     private val _currentFps = MutableStateFlow<Int?>(null)
     val currentFps = _currentFps.asStateFlow()
 
+    private val _isWifiActive = MutableStateFlow(false)
+    val isWifiActive = _isWifiActive.asStateFlow()
+
     private val _toastEvent = EventSharedFlow<ToastEvent>()
     val toastEvent = _toastEvent.asSharedFlow()
 
@@ -348,7 +351,20 @@ class EmulatorViewModel @Inject constructor(
         }
     }
 
+    fun isWifiActiveNow(): Boolean {
+        return emulatorManager.isWifiActive()
+    }
+
+    fun notifyFastForwardBlockedWhileOnline() {
+        _toastEvent.tryEmit(ToastEvent.FastForwardBlockedWhileOnline)
+    }
+
     fun pauseEmulator(showPauseMenu: Boolean) {
+        if (showPauseMenu && emulatorManager.isWifiActive()) {
+            _toastEvent.tryEmit(ToastEvent.PauseBlockedWhileOnline)
+            return
+        }
+
         sessionCoroutineScope.launch {
             emulatorManager.pauseEmulator()
             if (showPauseMenu) {
@@ -426,18 +442,33 @@ class EmulatorViewModel @Inject constructor(
                 when (option) {
                     RomPauseMenuOption.SETTINGS -> _uiEvent.tryEmit(EmulatorUiEvent.OpenScreen.SettingsScreen)
                     RomPauseMenuOption.SAVE_STATE -> {
+                        if (emulatorManager.isWifiActive()) {
+                            _toastEvent.tryEmit(ToastEvent.SaveStateBlockedWhileOnline)
+                            resumeEmulator()
+                            return
+                        }
                         (_emulatorState.value as? EmulatorState.RunningRom)?.let {
                             val saveStateSlots = getRomSaveStateSlots(it.rom)
                             _uiEvent.tryEmit(EmulatorUiEvent.ShowRomSaveStates(saveStateSlots, EmulatorUiEvent.ShowRomSaveStates.Reason.SAVING))
                         }
                     }
                     RomPauseMenuOption.LOAD_STATE -> {
+                        if (emulatorManager.isWifiActive()) {
+                            _toastEvent.tryEmit(ToastEvent.LoadStateBlockedWhileOnline)
+                            resumeEmulator()
+                            return
+                        }
                         (_emulatorState.value as? EmulatorState.RunningRom)?.let {
                             val saveStateSlots = getRomSaveStateSlots(it.rom)
                             _uiEvent.tryEmit(EmulatorUiEvent.ShowRomSaveStates(saveStateSlots, EmulatorUiEvent.ShowRomSaveStates.Reason.LOADING))
                         }
                     }
                     RomPauseMenuOption.REWIND -> {
+                        if (emulatorManager.isWifiActive()) {
+                            _toastEvent.tryEmit(ToastEvent.RewindBlockedWhileOnline)
+                            resumeEmulator()
+                            return
+                        }
                         sessionCoroutineScope.launch {
                             val rewindWindow = emulatorManager.getRewindWindow()
                             _uiEvent.emit(EmulatorUiEvent.ShowRewindWindow(rewindWindow, settingsRepository.getRewindWindowPosition()))
@@ -471,6 +502,11 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun onOpenRewind() {
+        if (emulatorManager.isWifiActive()) {
+            _toastEvent.tryEmit(ToastEvent.RewindBlockedWhileOnline)
+            return
+        }
+
         if (!settingsRepository.isRewindEnabled()) {
             _toastEvent.tryEmit(ToastEvent.RewindNotEnabled)
             return
@@ -489,6 +525,11 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun rewindToState(rewindSaveState: RewindSaveState) {
+        if (emulatorManager.isWifiActive()) {
+            _toastEvent.tryEmit(ToastEvent.RewindBlockedWhileOnline)
+            return
+        }
+
         sessionCoroutineScope.launch {
             emulatorManager.loadRewindState(rewindSaveState)
         }
@@ -496,6 +537,11 @@ class EmulatorViewModel @Inject constructor(
 
     fun saveStateToSlot(slot: SaveStateSlot) {
         sessionCoroutineScope.launch {
+            if (emulatorManager.isWifiActive()) {
+                _toastEvent.emit(ToastEvent.SaveStateBlockedWhileOnline)
+                emulatorManager.resumeEmulator()
+                return@launch
+            }
             (_emulatorState.value as? EmulatorState.RunningRom)?.let {
                 if (!saveRomState(it.rom, slot)) {
                     _toastEvent.emit(ToastEvent.StateSaveFailed)
@@ -506,6 +552,11 @@ class EmulatorViewModel @Inject constructor(
     }
 
     fun loadStateFromSlot(slot: SaveStateSlot) {
+        if (emulatorManager.isWifiActive()) {
+            _toastEvent.tryEmit(ToastEvent.LoadStateBlockedWhileOnline)
+            resumeEmulator()
+            return
+        }
         if (!slot.exists) {
             _toastEvent.tryEmit(ToastEvent.StateStateDoesNotExist)
         } else {
@@ -524,6 +575,10 @@ class EmulatorViewModel @Inject constructor(
         val currentState = _emulatorState.value
         when (currentState) {
             is EmulatorState.RunningRom -> {
+                if (emulatorManager.isWifiActive()) {
+                    _toastEvent.tryEmit(ToastEvent.SaveStateBlockedWhileOnline)
+                    return
+                }
                 sessionCoroutineScope.launch {
                     emulatorManager.pauseEmulator()
                     val quickSlot = saveStatesRepository.getRomQuickSaveStateSlot(currentState.rom)
@@ -546,6 +601,10 @@ class EmulatorViewModel @Inject constructor(
         val currentState = _emulatorState.value
         when (currentState) {
             is EmulatorState.RunningRom -> {
+                if (emulatorManager.isWifiActive()) {
+                    _toastEvent.tryEmit(ToastEvent.LoadStateBlockedWhileOnline)
+                    return
+                }
                 if (emulatorSession.areSaveStateLoadsAllowed()) {
                     sessionCoroutineScope.launch {
                         emulatorManager.pauseEmulator()
@@ -646,6 +705,7 @@ class EmulatorViewModel @Inject constructor(
         emulatorSession.reset()
         raSessionJob = null
         _currentFps.value = null
+        _isWifiActive.value = false
         _emulatorState.value = newState
         _mainScreenBackground.value = RuntimeBackground.None
         _secondaryScreenBackground.value = RuntimeBackground.None
@@ -658,6 +718,12 @@ class EmulatorViewModel @Inject constructor(
                 when (it) {
                     is EmulatorEvent.RumbleStart -> _rumbleEvent.tryEmit(RumbleEvent.RumbleStart(it.duration))
                     EmulatorEvent.RumbleStop -> _rumbleEvent.tryEmit(RumbleEvent.RumbleStop)
+                    is EmulatorEvent.WifiStateChanged -> {
+                        _isWifiActive.value = it.active
+                        _toastEvent.tryEmit(
+                            if (it.active) ToastEvent.OnlineModeActivated else ToastEvent.OnlineModeDeactivated
+                        )
+                    }
                     is EmulatorEvent.Stop -> {
                         when (it.reason) {
                             EmulatorEvent.Stop.Reason.GBAModeNotSupported -> _toastEvent.tryEmit(ToastEvent.GbaModeNotSupported)
@@ -995,9 +1061,11 @@ class EmulatorViewModel @Inject constructor(
     }
 
     private fun filterRomPauseMenuOption(option: RomPauseMenuOption): Boolean {
+        val wifiActive = emulatorManager.isWifiActive()
         return when (option) {
-            RomPauseMenuOption.REWIND -> settingsRepository.isRewindEnabled() && emulatorSession.areSaveStateLoadsAllowed()
-            RomPauseMenuOption.LOAD_STATE -> emulatorSession.areSaveStateLoadsAllowed()
+            RomPauseMenuOption.REWIND -> !wifiActive && settingsRepository.isRewindEnabled() && emulatorSession.areSaveStateLoadsAllowed()
+            RomPauseMenuOption.SAVE_STATE -> !wifiActive
+            RomPauseMenuOption.LOAD_STATE -> !wifiActive && emulatorSession.areSaveStateLoadsAllowed()
             RomPauseMenuOption.CHEATS -> emulatorSession.areCheatsEnabled()
             RomPauseMenuOption.VIEW_ACHIEVEMENTS -> emulatorSession.areRetroAchievementsEnabled()
             else -> true

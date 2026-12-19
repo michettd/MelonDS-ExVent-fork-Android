@@ -504,13 +504,21 @@ namespace Platform
     void MP_Begin(void* userdata)
     {
         auto emulatorInstance = (MelonDSAndroid::MelonInstance*) userdata;
-        MPInterface::Get().Begin(emulatorInstance->getInstanceId());
+        if (emulatorInstance)
+        {
+            emulatorInstance->setWifiActive(true);
+            MPInterface::Get().Begin(emulatorInstance->getInstanceId());
+        }
     }
 
     void MP_End(void* userdata)
     {
         auto emulatorInstance = (MelonDSAndroid::MelonInstance*) userdata;
-        MPInterface::Get().End(emulatorInstance->getInstanceId());
+        if (emulatorInstance)
+        {
+            emulatorInstance->setWifiActive(false);
+            MPInterface::Get().End(emulatorInstance->getInstanceId());
+        }
     }
 
     int MP_SendPacket(u8* data, int len, u64 timestamp, void* userdata)

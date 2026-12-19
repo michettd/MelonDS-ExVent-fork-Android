@@ -52,6 +52,7 @@ class AndroidEmulatorManager(
             EmulatorEventType.EventRumbleStart -> _emulatorEvents.tryEmit(EmulatorEvent.RumbleStart(data.getInt()))
             EmulatorEventType.EventRumbleStop -> _emulatorEvents.tryEmit(EmulatorEvent.RumbleStop)
             EmulatorEventType.EventEmulatorStop -> getStopReason(data.getInt())?.let { _emulatorEvents.tryEmit(EmulatorEvent.Stop(it)) }
+            EmulatorEventType.EventWifiStateChanged -> _emulatorEvents.tryEmit(EmulatorEvent.WifiStateChanged(data.getInt() != 0))
             EmulatorEventType.EventRAAchievementPrimed -> achievementsSharedFlow.tryEmit(RAEvent.OnAchievementPrimed(data.getLong()))
             EmulatorEventType.EventRAAchievementTriggered -> achievementsSharedFlow.tryEmit(RAEvent.OnAchievementTriggered(data.getLong()))
             EmulatorEventType.EventRAAchievementUnprimed -> achievementsSharedFlow.tryEmit(RAEvent.OnAchievementUnPrimed(data.getLong()))
@@ -161,6 +162,10 @@ class AndroidEmulatorManager(
 
     override fun getFps(): Float {
         return MelonEmulator.getFPS()
+    }
+
+    override fun isWifiActive(): Boolean {
+        return MelonEmulator.isWifiActive()
     }
 
     override suspend fun pauseEmulator() {

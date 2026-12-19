@@ -1,5 +1,6 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <atomic>
 #include <jni.h>
 #include <string>
 #include <sstream>
@@ -46,10 +47,10 @@ bool paused;
 std::atomic_bool isThreadReallyPaused = false;
 int observedFrames = 0;
 float fps = 0;
-int targetFps;
-float fastForwardSpeedMultiplier;
-bool limitFps = true;
-bool isFastForwardEnabled = false;
+std::atomic<int> targetFps = 60;
+std::atomic<float> fastForwardSpeedMultiplier = -1.0f;
+std::atomic_bool limitFps = true;
+std::atomic_bool isFastForwardEnabled = false;
 
 jobject globalCameraManager;
 MelonDSAndroidCameraHandler* androidCameraHandler;
@@ -301,6 +302,12 @@ Java_me_magnum_melonds_MelonEmulator_getFPS(JNIEnv* env, jobject thiz)
     return fps;
 }
 
+JNIEXPORT jboolean JNICALL
+Java_me_magnum_melonds_MelonEmulator_isWifiActive(JNIEnv* env, jobject thiz)
+{
+    return MelonDSAndroid::isWifiActive() ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_pauseEmulation(JNIEnv* env, jobject thiz)
 {
@@ -515,10 +522,15 @@ Java_me_magnum_melonds_MelonEmulator_takeScreenshot(JNIEnv* env, jobject thiz)
 JNIEXPORT void JNICALL
 Java_me_magnum_melonds_MelonEmulator_setFastForwardEnabled(JNIEnv* env, jobject thiz, jboolean enabled)
 {
-    isFastForwardEnabled = enabled;
+    if (enabled && MelonDSAndroid::isWifiActive()) {
+        enabled = JNI_FALSE;
+    }
+
+    float ffMult = fastForwardSpeedMultiplier.load();
+    isFastForwardEnabled = (enabled == JNI_TRUE);
     if (enabled) {
-        limitFps = fastForwardSpeedMultiplier > 0;
-        targetFps = 60 * fastForwardSpeedMultiplier;
+        limitFps = ffMult > 0;
+        targetFps = (int) (60 * ffMult);
     } else {
         limitFps = true;
         targetFps = 60;
@@ -526,8 +538,8 @@ Java_me_magnum_melonds_MelonEmulator_setFastForwardEnabled(JNIEnv* env, jobject 
 
     if (performanceHintSession != nullptr) {
         if (enabled) {
-            if (fastForwardSpeedMultiplier > 0) {
-                auto frameDurationNs = static_cast<int64_t>(FRAME_DURATION_60FPS_NS / fastForwardSpeedMultiplier);
+            if (ffMult > 0) {
+                auto frameDurationNs = static_cast<int64_t>(FRAME_DURATION_60FPS_NS / ffMult);
                 performanceHintSession->updateTargetWorkDuration(frameDurationNs);
             } else {
                 performanceHintSession->updateTargetWorkDuration(FRAME_DURATION_1000FPS_NS);
@@ -552,17 +564,18 @@ Java_me_magnum_melonds_MelonEmulator_updateEmulatorConfiguration(JNIEnv* env, jo
 {
     MelonDSAndroid::EmulatorConfiguration newConfiguration = MelonDSAndroidConfiguration::buildEmulatorConfiguration(env, emulatorConfiguration);
 
-    fastForwardSpeedMultiplier = newConfiguration.fastForwardSpeedMultiplier;
+    float ffMult = newConfiguration.fastForwardSpeedMultiplier;
+    fastForwardSpeedMultiplier = ffMult;
 
     MelonDSAndroid::updateEmulatorConfiguration(std::make_unique<MelonDSAndroid::EmulatorConfiguration>(std::move(newConfiguration)));
 
-    if (isFastForwardEnabled) {
-        limitFps = fastForwardSpeedMultiplier > 0;
-        targetFps = 60 * fastForwardSpeedMultiplier;
+    if (isFastForwardEnabled.load() && !MelonDSAndroid::isWifiActive()) {
+        limitFps = ffMult > 0;
+        targetFps = (int) (60 * ffMult);
 
         if (performanceHintSession != nullptr) {
-            if (fastForwardSpeedMultiplier > 0) {
-                auto frameDurationNs = static_cast<int64_t>(FRAME_DURATION_60FPS_NS / fastForwardSpeedMultiplier);
+            if (ffMult > 0) {
+                auto frameDurationNs = static_cast<int64_t>(FRAME_DURATION_60FPS_NS / ffMult);
                 performanceHintSession->updateTargetWorkDuration(frameDurationNs);
             } else {
                 performanceHintSession->updateTargetWorkDuration(FRAME_DURATION_1000FPS_NS);
@@ -616,6 +629,7 @@ void* emulate(void*)
     double lastTick = startTick;
     double lastMeasureFpsTick = startTick;
     double frameLimitError = 0.0;
+    bool prevWifiActive = false;
 
     MelonDSAndroid::start();
 
@@ -653,15 +667,35 @@ void* emulate(void*)
         if (performanceHintSession != nullptr)
             performanceHintSession->reportActualWorkDuration(std::chrono::nanoseconds(frameDuration).count());
 
+        bool wifiActive = MelonDSAndroid::isWifiActive();
+        if (wifiActive != prevWifiActive)
+        {
+            prevWifiActive = wifiActive;
+            if (wifiActive)
+            {
+                isFastForwardEnabled = false;
+                limitFps = true;
+                targetFps = 60;
+                frameLimitError = 0.0;
+                lastTick = getCurrentMillis();
+                if (performanceHintSession != nullptr) {
+                    performanceHintSession->updateTargetWorkDuration(FRAME_DURATION_60FPS_NS);
+                }
+            }
+        }
+
         double currentTick = getCurrentMillis();
         double delay = currentTick - lastTick;
 
+        bool effectiveLimitFps = wifiActive ? true : limitFps.load();
+        double effectiveTargetFps = wifiActive ? 59.8261 : (double) targetFps.load();
+
         // All times are in ms
-        double frameTimeStep = (double) nLines / ((float) targetFps * 263.0) * 1000.0;
+        double frameTimeStep = (double) nLines / (effectiveTargetFps * 263.0) * 1000.0;
         if (frameTimeStep < 1)
             frameTimeStep = 1;
 
-        if (limitFps)
+        if (effectiveLimitFps)
         {
             frameLimitError += frameTimeStep - delay;
             if (frameLimitError < -frameTimeStep)

@@ -15,4 +15,11 @@ sealed class ToastEvent {
     data object CannotSwitchRetroAchievementsMode : ToastEvent()
     data object GbaModeNotSupported : ToastEvent()
     data object InternalError : ToastEvent()
+    data object OnlineModeActivated : ToastEvent()
+    data object OnlineModeDeactivated : ToastEvent()
+    data object FastForwardBlockedWhileOnline : ToastEvent()
+    data object PauseBlockedWhileOnline : ToastEvent()
+    data object SaveStateBlockedWhileOnline : ToastEvent()
+    data object LoadStateBlockedWhileOnline : ToastEvent()
+    data object RewindBlockedWhileOnline : ToastEvent()
 }

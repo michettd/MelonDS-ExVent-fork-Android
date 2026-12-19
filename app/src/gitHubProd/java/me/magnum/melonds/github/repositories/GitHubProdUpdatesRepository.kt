@@ -69,22 +69,7 @@ class GitHubProdUpdatesRepository(private val context: Context, private val api:
     }
 
     private fun shouldCheckUpdates(): Boolean {
-        val updateCheckEnabled = preferences.getBoolean(PREF_KEY_GITHUB_CHECK_FOR_UPDATES, true)
-        if (!updateCheckEnabled) {
-            return true
-        }
-
-        val lastCheckUpdateTimestamp = preferences.getLong(KEY_LAST_UPDATE_CHECK, -1)
-        if (lastCheckUpdateTimestamp == (-1).toLong()) {
-            return true
-        }
-
-        val currentDate = Calendar.getInstance().time
-
-        val difference = currentDate.time - lastCheckUpdateTimestamp
-        val hoursDifference = TimeUnit.HOURS.convert(difference, TimeUnit.MILLISECONDS)
-
-        return hoursDifference >= UPDATE_CHECK_DELAY_HOURS
+        return false
     }
 
     private fun updateLastUpdateCheckTime() {

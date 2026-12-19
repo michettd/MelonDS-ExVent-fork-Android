@@ -17,6 +17,7 @@ enum class EmulatorEventType(val event: Int) {
      * Emulator stop event. No data.
      */
     EventEmulatorStop(102),
+    EventWifiStateChanged(103),
 
     /**
      * RA achievement primed. Data:
